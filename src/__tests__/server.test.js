@@ -5,6 +5,7 @@ import { mkdirSync, existsSync } from 'node:fs';
 
 const TEST_DIR = '/tmp/mcp-test-docx-' + Date.now();
 mkdirSync(TEST_DIR, { recursive: true });
+process.env.DOCX_FORGE_ROOT = TEST_DIR;
 const TEST_FILE = TEST_DIR + '/test.docx';
 
 describe('docx-forge-mcp', () => {

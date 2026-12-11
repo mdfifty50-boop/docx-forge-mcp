@@ -77,7 +77,7 @@ server.tool(
     outputPath: z
       .string()
       .min(1)
-      .describe('Absolute or relative path where the .docx file will be saved (e.g., /tmp/report.docx)'),
+      .describe('Path where the .docx file will be saved, relative to the allowed directory (DOCX_FORGE_ROOT, default: working directory), e.g. report.docx'),
   },
   async (params) => {
     try {

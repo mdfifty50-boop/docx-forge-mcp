@@ -211,3 +211,8 @@ MIT — see [LICENSE](LICENSE)
 - [agentic-observability-mcp](https://github.com/mdfifty50-boop/agent-observability-mcp) — Trace, cost-track, and monitor agent actions
 - [agent-guard-mcp](https://github.com/mdfifty50-boop/agent-guard-mcp) — Loop detection and circuit breakers
 - [compliance-shield-mcp](https://github.com/mdfifty50-boop/compliance-shield-mcp) — EU AI Act audit trails
+
+
+## File access
+
+All tools read and write only inside `DOCX_FORGE_ROOT` (default: the directory the server starts in). Pass paths relative to it, e.g. `report.docx`. Set the variable in your MCP client config to choose another folder.

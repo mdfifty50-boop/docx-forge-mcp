@@ -25,6 +25,47 @@ import mammoth from 'mammoth';
 // ──────────────────────────────────────────────
 
 /**
+ * Root directory every read and write must stay inside.
+ * Set DOCX_FORGE_ROOT to choose it; defaults to the server's working directory.
+ */
+function getRoot() {
+  const root = path.resolve(process.env.DOCX_FORGE_ROOT || process.cwd());
+  return fs.existsSync(root) ? fs.realpathSync(root) : root;
+}
+
+/**
+ * Resolve a caller-supplied path and refuse anything outside the root
+ * (absolute paths elsewhere, ../ traversal, or symlinks that point out),
+ * or with a file extension the tool does not handle.
+ * @param {string} p
+ * @param {string[]} exts allowed extensions, lower case
+ * @returns {string} safe absolute path
+ */
+export function safePath(p, exts = ['.docx']) {
+  if (typeof p !== 'string' || p.length === 0 || p.includes('\0')) {
+    throw new Error('Invalid path');
+  }
+  const root = getRoot();
+  const resolved = path.resolve(root, p);
+  // Follow symlinks on the deepest part of the path that already exists
+  let existing = resolved;
+  const rest = [];
+  while (!fs.existsSync(existing) && path.dirname(existing) !== existing) {
+    rest.unshift(path.basename(existing));
+    existing = path.dirname(existing);
+  }
+  const real = path.join(fs.realpathSync(existing), ...rest);
+  const rel = path.relative(root, real);
+  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) {
+    throw new Error(`Path is outside the allowed directory (${root}). Set DOCX_FORGE_ROOT to change it.`);
+  }
+  if (!exts.includes(path.extname(real).toLowerCase())) {
+    throw new Error(`Only ${exts.join(', ')} files are allowed`);
+  }
+  return real;
+}
+
+/**
  * Map a heading level integer (1-6) to the docx HeadingLevel enum.
  * @param {number} level
  * @returns {string}
@@ -176,6 +217,7 @@ function parseInline(text) {
  * @returns {{ filePath: string, paragraphCount: number }}
  */
 export async function createDocument({ title, content, author, outputPath }) {
+  outputPath = safePath(outputPath);
   ensureDir(outputPath);
 
   const titleParagraph = new Paragraph({
@@ -214,6 +256,7 @@ export async function createDocument({ title, content, author, outputPath }) {
  * @returns {{ text: string, paragraphs: string[], headings: string[], metadata: object }}
  */
 export async function readDocument({ filePath }) {
+  filePath = safePath(filePath);
   assertExists(filePath);
 
   const buffer = fs.readFileSync(filePath);
@@ -270,6 +313,7 @@ export async function readDocument({ filePath }) {
  * @returns {{ filePath: string, sectionsAdded: number }}
  */
 export async function addSection({ filePath, heading, content, headingLevel = 1 }) {
+  filePath = safePath(filePath);
   assertExists(filePath);
 
   // Read existing document text via mammoth
@@ -310,6 +354,7 @@ export async function addSection({ filePath, heading, content, headingLevel = 1 
  * @returns {{ filePath: string, replacementsCount: number }}
  */
 export async function replaceText({ filePath, find, replace, replaceAll = true }) {
+  filePath = safePath(filePath);
   assertExists(filePath);
 
   const existing = await readDocument({ filePath });
@@ -367,6 +412,7 @@ function escapeRegex(str) {
  * @returns {{ filePath: string, tableRows: number, tableColumns: number }}
  */
 export async function addTable({ filePath, headers, rows }) {
+  filePath = safePath(filePath);
   assertExists(filePath);
 
   const existing = await readDocument({ filePath });
@@ -450,6 +496,8 @@ export async function mergeDocuments({ filePaths, outputPath }) {
   if (!filePaths || filePaths.length === 0) {
     throw new Error('filePaths must be a non-empty array');
   }
+  filePaths = filePaths.map((fp) => safePath(fp));
+  outputPath = safePath(outputPath);
 
   for (const fp of filePaths) {
     assertExists(fp);
@@ -491,6 +539,8 @@ export async function mergeDocuments({ filePaths, outputPath }) {
  * @returns {{ filePath: string, method: string, success: boolean, message: string }}
  */
 export async function exportToPdf({ filePath, outputPath }) {
+  filePath = safePath(filePath);
+  outputPath = safePath(outputPath, ['.pdf']);
   assertExists(filePath);
   ensureDir(outputPath);
 
@@ -563,6 +613,7 @@ export async function exportToPdf({ filePath, outputPath }) {
  * @returns {{ wordCount: number, pageEstimate: number, sectionCount: number, tableCount: number, characterCount: number }}
  */
 export async function getDocumentStats({ filePath }) {
+  filePath = safePath(filePath);
   assertExists(filePath);
 
   const buffer = fs.readFileSync(filePath);

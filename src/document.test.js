@@ -22,6 +22,7 @@ import {
 
 // Use a temporary directory so tests don't leave files in the project
 const TMP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'docx-forge-test-'));
+process.env.DOCX_FORGE_ROOT = TMP_DIR;
 
 function tmpPath(name) {
   return path.join(TMP_DIR, name);
